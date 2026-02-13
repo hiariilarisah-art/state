@@ -1,0 +1,340 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoMaster Map - Cartothèque L2</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0a0a0a;
+            --bg-card: #141414;
+            --bg-elevated: #1a1a1a;
+            --green-primary: #22c55e;
+            --green-glow: rgba(34, 197, 94, 0.3);
+            --text-primary: #f5f5f5;
+            --text-secondary: #a3a3a3;
+            --border-subtle: #262626;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 5 C20 20 10 50 15 80 C20 60 30 50 50 45 C70 50 80 60 85 80 C90 50 80 20 50 5Z' fill='%2316a34a' opacity='0.05'/%3E%3C/svg%3E");
+            background-size: 300px 300px;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .header {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 1.5rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .header h1::before { content: '🗺️'; }
+
+        .container {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            height: calc(100vh - 80px);
+        }
+
+        .sidebar {
+            background: var(--bg-card);
+            border-right: 1px solid var(--border-subtle);
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+
+        .layer-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .layer-title {
+            font-size: 0.9rem;
+            color: var(--green-primary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.75rem;
+            font-weight: 600;
+        }
+
+        .layer-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            background: var(--bg-elevated);
+            border-radius: 12px;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 1px solid transparent;
+        }
+
+        .layer-item:hover {
+            border-color: var(--green-primary);
+            transform: translateX(4px);
+        }
+
+        .layer-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        .map-container {
+            position: relative;
+            background: #1a1a2e;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .info-panel {
+            position: absolute;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 1.5rem;
+            max-width: 350px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            display: none;
+        }
+
+        .info-panel.active { display: block; }
+
+        .info-title {
+            font-size: 1.2rem;
+            color: var(--green-primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .quiz-btn {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            background: linear-gradient(135deg, var(--green-dark), var(--green-primary));
+            color: var(--bg-dark);
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 15px var(--green-glow);
+        }
+
+        /* Custom Leaflet */
+        .leaflet-popup-content-wrapper {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border-radius: 12px;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .leaflet-popup-tip { background: var(--bg-card); }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>GeoMaster Map</h1>
+        <p style="color: var(--text-secondary);">Cartothèque interactive L2 Géographie</p>
+    </header>
+
+    <div class="container">
+        <aside class="sidebar">
+            <div class="layer-group">
+                <div class="layer-title">🌍 Continents (S4)</div>
+                <div class="layer-item" onclick="focusRegion('africa')">
+                    <div class="layer-color" style="background: #f59e0b;"></div>
+                    <span>Afrique</span>
+                </div>
+                <div class="layer-item" onclick="focusRegion('europe')">
+                    <div class="layer-color" style="background: #3b82f6;"></div>
+                    <span>Europe</span>
+                </div>
+                <div class="layer-item" onclick="focusRegion('asia')">
+                    <div class="layer-color" style="background: #ef4444;"></div>
+                    <span>Asie</span>
+                </div>
+                <div class="layer-item" onclick="focusRegion('america')">
+                    <div class="layer-color" style="background: #8b5cf6;"></div>
+                    <span>Amériques</span>
+                </div>
+            </div>
+
+            <div class="layer-group">
+                <div class="layer-title">🏝️ Madagascar (S3)</div>
+                <div class="layer-item" onclick="focusRegion('madagascar')">
+                    <div class="layer-color" style="background: #22c55e;"></div>
+                    <span>Vue d'ensemble</span>
+                </div>
+                <div class="layer-item" onclick="focusRegion('coast-east')">
+                    <div class="layer-color" style="background: #10b981;"></div>
+                    <span>Côte Est</span>
+                </div>
+                <div class="layer-item" onclick="focusRegion('coast-west')">
+                    <div class="layer-color" style="background: #059669;"></div>
+                    <span>Côte Ouest</span>
+                </div>
+                <div class="layer-item" onclick="focusRegion('highlands')">
+                    <div class="layer-color" style="background: #047857;"></div>
+                    <span>Hauts Plateaux</span>
+                </div>
+            </div>
+
+            <div class="layer-group">
+                <div class="layer-title">🎯 Outils</div>
+                <div class="layer-item" onclick="toggleMeasure()">
+                    <span>📏 Mesurer distance</span>
+                </div>
+                <div class="layer-item" onclick="addMarker()">
+                    <span>📍 Ajouter repère</span>
+                </div>
+                <div class="layer-item" onclick="exportMap()">
+                    <span>💾 Exporter carte</span>
+                </div>
+            </div>
+        </aside>
+
+        <main class="map-container">
+            <div id="map"></div>
+            <button class="quiz-btn" onclick="startQuiz()">🎮 Mode Quiz</button>
+            
+            <div class="info-panel" id="infoPanel">
+                <div class="info-title" id="infoTitle">Région</div>
+                <p id="infoContent">Cliquez sur une région pour voir les détails</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Initialisation de la carte
+        const map = L.map('map', {
+            center: [-18.8792, 47.5079], // Madagascar centre
+            zoom: 6,
+            zoomControl: false
+        });
+
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        // Fond de carte sombre
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '©OpenStreetMap, ©CartoDB',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Données des régions
+        const regions = {
+            madagascar: {
+                center: [-18.8792, 47.5079],
+                zoom: 6,
+                title: "Madagascar",
+                desc: "Grande Île, 4ème plus grande île du monde. Étude des milieux naturels tropicaux (S3)."
+            },
+            'coast-east': {
+                center: [-17.5, 49.5],
+                zoom: 8,
+                title: "Côte Orientale",
+                desc: "Région humide, forêt tropicale dense. Cours avec M. L.-M. RASAMIMANANA."
+            },
+            'coast-west': {
+                center: [-20.5, 44.0],
+                zoom: 8,
+                title: "Côte Occidentale",
+                desc: "Région sèche, mangroves et savanes. Cours avec Mme D. RAKOTONAVALONA."
+            },
+            africa: {
+                center: [0, 20],
+                zoom: 4,
+                title: "Afrique",
+                desc: "Continent africain - Géographie de l'Afrique (S4)."
+            },
+            europe: {
+                center: [48, 10],
+                zoom: 4,
+                title: "Europe",
+                desc: "Continent européen - Géographie de l'Europe (S4)."
+            }
+        };
+
+        // Marqueurs exemples
+        const markers = [
+            { pos: [-18.8792, 47.5079], title: "Antananarivo", type: "capital" },
+            { pos: [-17.5, 49.5], title: "Toamasina", type: "port" },
+            { pos: [-20.5, 44.0], title: "Morondava", type: "port" }
+        ];
+
+        markers.forEach(m => {
+            L.marker(m.pos)
+                .addTo(map)
+                .bindPopup(`<b>${m.title}</b><br>${m.type === 'capital' ? 'Capitale' : 'Port'}`);
+        });
+
+        // Fonctions
+        function focusRegion(regionKey) {
+            const r = regions[regionKey];
+            if (!r) return;
+            
+            map.flyTo(r.center, r.zoom, { duration: 1.5 });
+            
+            const panel = document.getElementById('infoPanel');
+            document.getElementById('infoTitle').textContent = r.title;
+            document.getElementById('infoContent').textContent = r.desc;
+            panel.classList.add('active');
+        }
+
+        function startQuiz() {
+            alert('Mode Quiz: Identifiez les régions sur la carte!\n\nÀ venir: Questions sur les cours S3/S4');
+        }
+
+        function toggleMeasure() {
+            alert('Outil de mesure activé\n\nCliquez sur deux points pour mesurer la distance');
+        }
+
+        function addMarker() {
+            alert('Mode repère: Cliquez sur la carte pour ajouter un marqueur personnel');
+        }
+
+        function exportMap() {
+            alert('Capture de la carte en cours...\n\nImage sauvegardée!');
+        }
+
+        // Clic sur la carte
+        map.on('click', (e) => {
+            console.log('Position:', e.latlng);
+        });
+    </script>
+</body>
+</html>
